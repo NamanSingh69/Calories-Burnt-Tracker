@@ -25,12 +25,14 @@ const DAILY_LIMITS = {
 
 // Known fallback cascades
 const CASCADE_STATIC = [
-    "gemini-3.1-pro-preview", "gemini-3.1-flash-lite-preview",
-    "gemini-2.5-pro", "gemini-2.5-flash"
+    "gemini-3.1-flash-lite-preview",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash"
 ];
 const CASCADE_REALTIME = [
-    "gemini-2.5-pro", "gemini-2.5-flash",
-    "gemini-3.1-pro-preview", "gemini-3.1-flash-lite-preview"
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite-preview"
 ];
 
 const MODEL_TIER_SCORES = { "pro": 100, "flash": 50, "flash-lite": 25, "lite": 25 };
@@ -42,9 +44,6 @@ class GeminiClient {
         this.isUsingDefaultKey = !this.apiKey;
         this.availableModels = [];
         this.selectedModel = localStorage.getItem("gemini_selected_model") || "";
-
-        // Pro/Fast mode
-        this.mode = localStorage.getItem("gemini_mode") || "pro"; // "pro" | "fast"
 
         // Real-time data config
         const cfg = window.GEMINI_CONFIG || {};
@@ -99,17 +98,15 @@ class GeminiClient {
     }
 
     getRemainingRequests() {
-        const tier = this.mode === "pro" ? "pro" : "flash-lite";
         const version = this.needsRealTimeData ? "2.5" : "3.1";
-        const limit = DAILY_LIMITS[tier]?.[version] || 50;
-        const used = this.rateLimits.used[tier] || 0;
+        const limit = DAILY_LIMITS["flash-lite"]?.[version] || 1000;
+        const used = this.rateLimits.used["flash-lite"] || 0;
         return Math.max(0, limit - used);
     }
 
     getDailyLimit() {
-        const tier = this.mode === "pro" ? "pro" : "flash-lite";
         const version = this.needsRealTimeData ? "2.5" : "3.1";
-        return DAILY_LIMITS[tier]?.[version] || 50;
+        return DAILY_LIMITS["flash-lite"]?.[version] || 1000;
     }
 
     // ─── Model Scoring ───
@@ -146,39 +143,31 @@ class GeminiClient {
             return this._getDefaultModel();
         }
 
-        const isPro = this.mode === "pro";
         const models = this.availableModels;
-
-        if (isPro) {
-            // Find best pro model, prefer 2.5 for real-time, 3.1 for static
-            const pros = models.filter(m => m.name.includes("pro"));
+        // Search for best Flash Lite or Flash model
+        const lites = models.filter(m => m.name.includes("flash-lite"));
+        if (lites.length > 0) {
             if (this.needsRealTimeData) {
-                const rt = pros.find(m => m.name.includes("2.5"));
+                const rt = lites.find(m => m.name.includes("2.5"));
                 if (rt) return rt.name;
             } else {
-                const st = pros.find(m => m.name.includes("3.1"));
+                const st = lites.find(m => m.name.includes("3.1"));
                 if (st) return st.name;
             }
-            return pros[0]?.name || this._getDefaultModel();
-        } else {
-            // Fast mode — find best flash/flash-lite
-            const flashes = models.filter(m => m.name.includes("flash"));
-            if (this.needsRealTimeData) {
-                const rt = flashes.find(m => m.name.includes("2.5"));
-                if (rt) return rt.name;
-            } else {
-                const st = flashes.find(m => m.name.includes("3.1"));
-                if (st) return st.name;
-            }
-            return flashes[0]?.name || this._getDefaultModel();
+            return lites[0].name;
         }
+
+        const flashes = models.filter(m => m.name.includes("flash"));
+        if (flashes.length > 0) return flashes[0].name;
+
+        return models[0].name;
     }
 
     _getDefaultModel() {
         if (this.needsRealTimeData) {
-            return this.mode === "pro" ? "gemini-2.5-pro" : "gemini-2.5-flash";
+            return "gemini-2.5-flash-lite";
         }
-        return this.mode === "pro" ? "gemini-3.1-pro-preview" : "gemini-3.1-flash-lite-preview";
+        return "gemini-3.1-flash-lite-preview";
     }
 
     // ─── Model Discovery ───
@@ -197,7 +186,8 @@ class GeminiClient {
 
             const contentModels = data.models.filter(m =>
                 m.supportedGenerationMethods &&
-                m.supportedGenerationMethods.includes("generateContent")
+                m.supportedGenerationMethods.includes("generateContent") &&
+                !m.name.toLowerCase().includes("pro")
             ).map(m => {
                 const cleanName = m.name.replace("models/", "");
                 return {
@@ -275,20 +265,6 @@ class GeminiClient {
         return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
     }
 
-    // ─── Mode Toggle ───
-    setMode(mode) {
-        this.mode = mode;
-        localStorage.setItem("gemini_mode", mode);
-        this.selectedModel = this.getActiveModel();
-        localStorage.setItem("gemini_selected_model", this.selectedModel);
-        this._updateModeUI();
-        this._updateRateLimitUI();
-    }
-
-    toggleMode() {
-        this.setMode(this.mode === "pro" ? "fast" : "pro");
-    }
-
     setApiKey(key) {
         this.apiKey = key.trim();
         localStorage.setItem(this.storageKey, this.apiKey);
@@ -314,12 +290,9 @@ class GeminiClient {
             document.body.prepend(banner);
         }
         const remaining = this.getRemainingRequests();
+        const limit = this.getDailyLimit();
         banner.innerHTML = `
-            ⏳ Rate limit reached (${remaining} ${this.mode === "pro" ? "Pro" : "Fast"} requests remaining today)
-            <button onclick="window.gemini.setMode('${this.mode === "pro" ? "fast" : "pro"}'); this.parentElement.remove();"
-                style="background: white; color: #dc2626; border: none; padding: 4px 12px; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px;">
-                Switch to ${this.mode === "pro" ? "Fast 🚀" : "Pro ⚡"}
-            </button>
+            ⏳ Rate limit reached (${remaining}/${limit} requests remaining today)
             <button onclick="this.parentElement.remove();"
                 style="background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3); padding: 4px 8px; border-radius: 4px; cursor: pointer; font-size: 12px;">
                 ✕
@@ -341,14 +314,6 @@ class GeminiClient {
     }
 
     _updateModeUI() {
-        const toggle = document.getElementById("gemini-mode-toggle");
-        if (toggle) {
-            const isPro = this.mode === "pro";
-            toggle.innerHTML = isPro ? "⚡ PRO" : "🚀 FAST";
-            toggle.style.background = isPro
-                ? "linear-gradient(135deg, #7c3aed, #6d28d9)"
-                : "linear-gradient(135deg, #059669, #047857)";
-        }
         const searchInput = document.getElementById("gemini-search-input");
         if (searchInput) searchInput.value = this.selectedModel;
     }
@@ -377,7 +342,7 @@ class GeminiClient {
         if (!container) return;
         if (document.getElementById("gemini-client-ui-container")) return;
 
-        const isPro = this.mode === "pro";
+
         const uiHtml = `
             <div id="gemini-client-ui-container" style="position: fixed; bottom: 20px; right: 20px; z-index: 9999; font-family: system-ui, -apple-system, sans-serif;">
                 <style>
@@ -443,15 +408,12 @@ class GeminiClient {
                             ✨ Gemini Engine
                             <span id="gemini-key-indicator" style="width: 8px; height: 8px; border-radius: 50%; background: #10b981;"></span>
                         </div>
-                        <button id="gemini-mode-toggle" style="background: ${isPro ? 'linear-gradient(135deg, #7c3aed, #6d28d9)' : 'linear-gradient(135deg, #059669, #047857)'}">
-                            ${isPro ? '⚡ PRO' : '🚀 FAST'}
-                        </button>
                     </div>
 
                     <!-- Model Used Badge -->
                     <div style="display:flex; align-items:center; gap:6px; margin-bottom:10px;">
                         <span style="font-size:10px; color:#64748b;">Active:</span>
-                        <span id="gemini-model-used" style="font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(139,92,246,0.2); color:#a78bfa;">${this.selectedModel ? this.selectedModel.replace('gemini-', '').replace('-preview', '') : '...'}</span>
+                        <span id="gemini-model-used" style="font-size:11px; padding:2px 8px; border-radius:10px; background:rgba(16,185,129,0.2); color:#34d399;">${this.selectedModel ? this.selectedModel.replace('gemini-', '').replace('-preview', '') : '...'}</span>
                     </div>
 
                     <!-- Rate Limit Display -->
@@ -499,12 +461,6 @@ class GeminiClient {
                     document.getElementById('gemini-status').innerHTML = `<span style="color:#ef4444">${err.message}</span>`;
                 });
             }
-        });
-
-        // Mode Toggle
-        document.getElementById('gemini-mode-toggle').addEventListener('click', () => {
-            this.toggleMode();
-            if (searchInput) searchInput.value = this.selectedModel;
         });
 
         // Searchable Dropdown
