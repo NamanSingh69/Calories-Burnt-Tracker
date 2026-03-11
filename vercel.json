@@ -6,14 +6,30 @@
             "use": "@vercel/static"
         },
         {
+            "src": "gemini-client.js",
+            "use": "@vercel/static"
+        },
+        {
             "src": "api/**/*.js",
             "use": "@vercel/node"
         }
     ],
     "routes": [
         {
+            "src": "/api/models",
+            "dest": "/api/models.js"
+        },
+        {
+            "src": "/api/generate",
+            "dest": "/api/generate.js"
+        },
+        {
             "src": "/api/(.*)",
             "dest": "/api/$1"
+        },
+        {
+            "src": "/gemini-client.js",
+            "dest": "/gemini-client.js"
         },
         {
             "src": "/(.*)",

@@ -2,13 +2,12 @@
 <html lang="en">
 
 <head>
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23f97316'/%3E%3Cstop offset='100%25' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='45' fill='url(%23g)'/%3E%3Cpath d='M50 20 C50 20 25 45 25 65 C25 80 35 90 50 90 C65 90 75 80 75 65 C75 45 50 20 50 20 Z' fill='white' opacity='0.9'/%3E%3Cpath d='M50 45 C50 45 35 60 35 75 C35 85 40 90 50 90 C60 90 65 85 65 75 C65 60 50 45 50 45 Z' fill='%23f97316'/%3E%3C/svg%3E"><text y='.9em' font-size='90'>??</text></svg>">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calorie Burn & AI Recovery Coach</title>
+    <meta name="description" content="Predict calories burned during exercise and get personalized AI recovery plans powered by advanced ML models.">
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23f97316'/%3E%3Cstop offset='100%25' stop-color='%23ea580c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='50' cy='50' r='45' fill='url(%23g)'/%3E%3Cpath d='M50 20 C50 20 25 45 25 65 C25 80 35 90 50 90 C65 90 75 80 75 65 C75 45 50 20 50 20 Z' fill='white' opacity='0.9'/%3E%3Cpath d='M50 45 C50 45 35 60 35 75 C35 85 40 90 50 90 C60 90 65 85 65 75 C65 60 50 45 50 45 Z' fill='%23f97316'/%3E%3C/svg%3E">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Smart Gemini Client Resolver -->
-    <script src="gemini-client.js"></script>
     <style>
         :root {
             --bg: #0a0a0f;
@@ -20,6 +19,8 @@
             --text-muted: #8888a0;
             --border: rgba(255, 255, 255, 0.06);
             --radius: 16px;
+            --success: #10b981;
+            --error: #ef4444;
         }
 
         * {
@@ -30,8 +31,7 @@
 
         body {
             font-family: 'Inter', sans-serif;
-            background: #0a0a0f url('/static/bg.png') no-repeat center center fixed;
-            background-size: cover;
+            background: var(--bg);
             color: var(--text);
             min-height: 100vh;
             display: flex;
@@ -40,6 +40,18 @@
             padding: 2rem;
             margin: 0;
             position: relative;
+        }
+
+        /* Animated background gradient */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background: radial-gradient(ellipse at 20% 50%, rgba(249, 115, 22, 0.08) 0%, transparent 50%),
+                        radial-gradient(ellipse at 80% 20%, rgba(251, 146, 60, 0.05) 0%, transparent 50%),
+                        radial-gradient(ellipse at 50% 80%, rgba(234, 88, 12, 0.04) 0%, transparent 50%);
+            pointer-events: none;
+            z-index: 0;
         }
 
         .container {
@@ -51,6 +63,8 @@
             padding: 2.5rem;
             border: 1px solid rgba(249, 115, 22, 0.2);
             box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            position: relative;
+            z-index: 1;
         }
 
         h1 {
@@ -59,6 +73,7 @@
             background: linear-gradient(135deg, var(--accent), #fb923c);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
+            background-clip: text;
         }
 
         .subtitle {
@@ -102,6 +117,7 @@
             font-family: inherit;
             font-size: 0.9rem;
             transition: all 0.3s ease;
+            min-height: 44px; /* Touch target */
         }
 
         .field input:focus,
@@ -118,7 +134,7 @@
             gap: 1rem;
         }
 
-        button {
+        #submit-btn {
             width: 100%;
             padding: 1rem;
             background: linear-gradient(135deg, var(--accent), #ea580c);
@@ -134,18 +150,108 @@
             align-items: center;
             justify-content: center;
             gap: 0.5rem;
+            min-height: 48px; /* Touch target */
         }
 
-        button:hover {
+        #submit-btn:hover {
             transform: translateY(-1px);
             box-shadow: 0 8px 30px var(--accent-glow);
         }
 
-        button:disabled {
+        #submit-btn:disabled {
             opacity: 0.5;
             cursor: not-allowed;
+            transform: none;
         }
 
+        /* ─── Empty State ─── */
+        .empty-state {
+            text-align: center;
+            padding: 2.5rem 1.5rem;
+            margin-top: 1.5rem;
+            background: rgba(18, 18, 26, 0.4);
+            border: 1px dashed rgba(249, 115, 22, 0.25);
+            border-radius: var(--radius);
+            animation: fadeIn 0.5s ease;
+        }
+
+        .empty-state svg {
+            width: 56px;
+            height: 56px;
+            margin-bottom: 1rem;
+            opacity: 0.6;
+        }
+
+        .empty-state h3 {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text);
+            margin-bottom: 0.5rem;
+        }
+
+        .empty-state p {
+            color: var(--text-muted);
+            font-size: 0.85rem;
+            line-height: 1.5;
+            max-width: 300px;
+            margin: 0 auto;
+        }
+
+        /* ─── Skeleton Loaders ─── */
+        .skeleton-container {
+            display: none;
+            margin-top: 1.5rem;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .skeleton-container.show {
+            display: block;
+        }
+
+        .skeleton-card {
+            background: rgba(18, 18, 26, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: var(--radius);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+        }
+
+        .skeleton-line {
+            height: 14px;
+            background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 25%, rgba(255, 255, 255, 0.08) 50%, rgba(255, 255, 255, 0.04) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.5s infinite;
+            border-radius: 6px;
+            margin-bottom: 10px;
+        }
+
+        .skeleton-line.lg {
+            height: 48px;
+            width: 60%;
+            margin: 0 auto 8px;
+            border-radius: 10px;
+        }
+
+        .skeleton-line.sm {
+            width: 40%;
+            margin: 0 auto;
+        }
+
+        .skeleton-line.w80 { width: 80%; }
+        .skeleton-line.w60 { width: 60%; }
+        .skeleton-line.w90 { width: 90%; }
+
+        @keyframes shimmer {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* ─── Result ─── */
         .result {
             display: none;
             text-align: center;
@@ -154,6 +260,7 @@
             border: 1px solid var(--accent);
             border-radius: var(--radius);
             margin-top: 1.5rem;
+            animation: fadeIn 0.4s ease;
         }
 
         .result.show {
@@ -173,7 +280,7 @@
             font-size: 0.85rem;
         }
 
-        /* AI Coach Section */
+        /* ─── AI Coach Section ─── */
         .ai-analysis {
             margin-top: 1.5rem;
             padding: 1.5rem;
@@ -182,6 +289,7 @@
             border-radius: var(--radius);
             text-align: left;
             display: none;
+            animation: fadeIn 0.4s ease;
         }
 
         .ai-analysis p,
@@ -207,95 +315,97 @@
             font-size: 1.1rem;
         }
 
-        .loading-shimmer {
-            height: 20px;
-            background: linear-gradient(90deg, rgba(255, 255, 255, 0.05) 25%, rgba(255, 255, 255, 0.1) 50%, rgba(255, 255, 255, 0.05) 75%);
-            background-size: 200% 100%;
-            animation: shimmer 1.5s infinite;
-            border-radius: 4px;
-            margin-bottom: 10px;
-        }
-
-        @keyframes shimmer {
-            0% {
-                background-position: 200% 0;
-            }
-
-            100% {
-                background-position: -200% 0;
-            }
-        }
-
-        /* Settings Modal */
-        .settings-btn {
-            position: absolute;
-            top: 1.5rem;
-            right: 1.5rem;
-            background: rgba(255, 255, 255, 0.1);
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            color: white;
-            border-radius: 50%;
-            width: 40px;
-            height: 40px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            backdrop-filter: blur(4px);
-            transition: all 0.2s;
-            font-size: 1.2rem;
-        }
-
-        .settings-btn:hover {
-            background: rgba(255, 255, 255, 0.2);
-        }
-
-        .modal-overlay {
+        /* ─── Toast Notifications ─── */
+        #toast-container {
             position: fixed;
-            inset: 0;
-            background: rgba(0, 0, 0, 0.7);
-            backdrop-filter: blur(5px);
-            display: none;
-            align-items: center;
-            justify-content: center;
-            z-index: 50;
-        }
-
-        .modal-overlay.show {
+            top: 20px;
+            right: 20px;
+            z-index: 99998;
             display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: none;
         }
 
-        .modal {
-            background: var(--surface-2);
-            padding: 2rem;
-            border-radius: 20px;
-            width: 100%;
-            max-width: 400px;
-            border: 1px solid var(--border);
-            text-align: center;
+        .toast {
+            padding: 14px 20px;
+            border-radius: 12px;
+            font-family: 'Inter', system-ui, sans-serif;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: white;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            pointer-events: auto;
+            animation: toastIn 0.4s ease, toastOut 0.4s ease 3.6s forwards;
+            max-width: 380px;
+            line-height: 1.4;
         }
 
-        .modal h2 {
-            margin-bottom: 0.5rem;
-            font-size: 1.25rem;
+        .toast.success {
+            background: linear-gradient(135deg, rgba(16, 185, 129, 0.95), rgba(5, 150, 105, 0.95));
+            border: 1px solid rgba(52, 211, 153, 0.3);
         }
 
-        .modal p {
-            color: var(--text-muted);
-            font-size: 0.9rem;
-            margin-bottom: 1.5rem;
+        .toast.error {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.95), rgba(185, 28, 28, 0.95));
+            border: 1px solid rgba(252, 165, 165, 0.3);
         }
 
-        .modal input {
-            width: 100%;
-            margin-bottom: 1rem;
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(60px) scale(0.95); }
+            to { opacity: 1; transform: translateX(0) scale(1); }
+        }
+
+        @keyframes toastOut {
+            from { opacity: 1; transform: translateX(0) scale(1); }
+            to { opacity: 0; transform: translateX(60px) scale(0.95); }
+        }
+
+        /* ─── Mobile Responsive ─── */
+        @media (max-width: 640px) {
+            body {
+                padding: 1rem;
+                align-items: flex-start;
+                padding-top: 1.5rem;
+            }
+
+            .container {
+                padding: 1.5rem;
+                border-radius: 18px;
+            }
+
+            h1 {
+                font-size: 1.5rem;
+            }
+
+            .row {
+                grid-template-columns: 1fr;
+                gap: 0;
+            }
+
+            .calories {
+                font-size: 2.5rem;
+            }
+
+            .toast {
+                max-width: calc(100vw - 40px);
+            }
+
+            #toast-container {
+                left: 10px;
+                right: 10px;
+            }
         }
     </style>
 </head>
 
 <body>
-    <!-- Cleaned up old modal since gemini-client.js provides a better floating UI -->
-    </div>
+    <!-- Toast Container -->
+    <div id="toast-container"></div>
 
     <div class="container">
         <h1>🔥 AI Fitness & Recovery Coach</h1>
@@ -304,134 +414,214 @@
             <div class="card">
                 <div class="row">
                     <div class="field">
-                        <label>Gender</label>
+                        <label for="gender">Gender</label>
                         <select id="gender">
                             <option value="male">Male</option>
                             <option value="female">Female</option>
                         </select>
                     </div>
                     <div class="field">
-                        <label>Age</label>
-                        <input type="number" id="age" value="28" min="10" max="100">
+                        <label for="age">Age</label>
+                        <input type="number" id="age" value="28" min="10" max="100" inputmode="numeric">
                     </div>
                 </div>
                 <div class="row">
                     <div class="field">
-                        <label>Height (cm)</label>
-                        <input type="number" id="height" value="175" min="100" max="250" step="0.1">
+                        <label for="height">Height (cm)</label>
+                        <input type="number" id="height" value="175" min="100" max="250" step="0.1" inputmode="decimal">
                     </div>
                     <div class="field">
-                        <label>Weight (kg)</label>
-                        <input type="number" id="weight" value="70" min="30" max="200" step="0.1">
+                        <label for="weight">Weight (kg)</label>
+                        <input type="number" id="weight" value="70" min="30" max="200" step="0.1" inputmode="decimal">
                     </div>
                 </div>
                 <div class="row">
                     <div class="field">
-                        <label>Exercise Duration (min)</label>
-                        <input type="number" id="duration" value="45" min="1" max="300">
+                        <label for="duration">Exercise Duration (min)</label>
+                        <input type="number" id="duration" value="45" min="1" max="300" inputmode="numeric">
                     </div>
                     <div class="field">
-                        <label>Avg Heart Rate (bpm)</label>
-                        <input type="number" id="heart_rate" value="135" min="40" max="220">
+                        <label for="heart_rate">Avg Heart Rate (bpm)</label>
+                        <input type="number" id="heart_rate" value="135" min="40" max="220" inputmode="numeric">
                     </div>
                 </div>
                 <div class="field" style="display:none;">
-                    <label>Body Temperature (°C)</label>
-                    <input type="number" id="body_temp" value="37.0" min="35" max="42" step="0.1">
+                    <label for="body_temp">Body Temperature (°C)</label>
+                    <input type="number" id="body_temp" value="37.0" min="35" max="42" step="0.1" inputmode="decimal">
                 </div>
             </div>
             <button type="submit" id="submit-btn">⚡ Predict & Plan Recovery</button>
         </form>
 
+        <!-- Empty State -->
+        <div id="empty-state" class="empty-state">
+            <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <circle cx="32" cy="32" r="30" stroke="rgba(249,115,22,0.4)" stroke-width="2" stroke-dasharray="6 4"/>
+                <path d="M32 14C32 14 18 30 18 42C18 50 24 56 32 56C40 56 46 50 46 42C46 30 32 14 32 14Z" fill="rgba(249,115,22,0.15)" stroke="rgba(249,115,22,0.6)" stroke-width="1.5"/>
+                <path d="M32 32C32 32 24 40 24 46C24 52 27 56 32 56C37 56 40 52 40 46C40 40 32 32 32 32Z" fill="rgba(249,115,22,0.3)"/>
+                <circle cx="32" cy="44" r="3" fill="rgba(249,115,22,0.8)"/>
+            </svg>
+            <h3>Enter Your Biometric Data</h3>
+            <p>Fill in the form above to get a calorie burn prediction and personalized AI recovery plan.</p>
+        </div>
+
+        <!-- Skeleton Loader -->
+        <div id="skeleton-container" class="skeleton-container">
+            <div class="skeleton-card" style="text-align:center;">
+                <div class="skeleton-line lg"></div>
+                <div class="skeleton-line sm"></div>
+            </div>
+            <div class="skeleton-card">
+                <div class="skeleton-line w80"></div>
+                <div class="skeleton-line w90"></div>
+                <div class="skeleton-line w60"></div>
+                <div class="skeleton-line w80"></div>
+                <div class="skeleton-line w90"></div>
+                <p style="color:var(--accent); font-size:0.8rem; margin-top:1rem; text-align:center;">
+                    🤖 Agent designing your custom recovery protocol...
+                </p>
+            </div>
+        </div>
+
+        <!-- Result -->
         <div class="result" id="result">
             <div class="calories" id="cal-value">—</div>
             <div class="cal-label">Estimated Calories Burned</div>
         </div>
 
+        <!-- AI Recovery Section -->
         <div class="ai-analysis" id="ai-analysis">
             <div class="ai-header">🤖 Personalized AI Recovery Protocol</div>
             <div id="ai-content"></div>
         </div>
     </div>
 
+    <!-- Gemini Client Configuration & Script -->
+    <script>window.GEMINI_CONFIG = { needsRealTimeData: false };</script>
+    <script src="gemini-client.js"></script>
+
     <script>
-        // Initialize Gemini UI
+        // ─── Toast System ───
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+            const icon = type === 'success' ? '✅' : '❌';
+            toast.innerHTML = `<span>${icon}</span><span>${message}</span>`;
+            container.appendChild(toast);
+            setTimeout(() => { if (toast.parentElement) toast.remove(); }, 4000);
+        }
+
+        // ─── UI State Helpers ───
+        function showSkeleton() {
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('result').classList.remove('show');
+            document.getElementById('ai-analysis').style.display = 'none';
+            document.getElementById('skeleton-container').classList.add('show');
+        }
+
+        function hideSkeleton() {
+            document.getElementById('skeleton-container').classList.remove('show');
+        }
+
+        // ─── Initialize Gemini UI ───
         window.addEventListener('DOMContentLoaded', () => {
-            if (window.gemini) {
+            if (window.gemini && typeof window.gemini.injectUI === 'function') {
                 window.gemini.injectUI();
             }
         });
 
+        // ─── Form Handler ───
         document.getElementById('form').addEventListener('submit', async e => {
             e.preventDefault();
 
-            if (!window.gemini.hasApiKey()) {
-                console.warn("No API key available. Will calculate calories but skip AI recovery protocol.");
-                document.getElementById('ai-analysis').style.display = 'none';
-
-                // Still do the basic calculation below
-            } else {
-                document.getElementById('ai-analysis').style.display = 'block';
-            }
-
             const btn = document.getElementById('submit-btn');
             btn.disabled = true;
-            btn.innerHTML = '🔄 Processing...';
+            btn.innerHTML = '<span style="animation: spin 1s linear infinite; display:inline-block;">⏳</span> Processing...';
 
-            // 1. Calculate Baseline Calories Burned (Heuristic)
+            // Show skeleton
+            showSkeleton();
+
+            // 1. Gather inputs
             const age = +document.getElementById('age').value;
             const gender = document.getElementById('gender').value;
             const weight = +document.getElementById('weight').value;
+            const height = +document.getElementById('height').value;
             const duration = +document.getElementById('duration').value;
             const heartRate = +document.getElementById('heart_rate').value;
 
+            // 2. Calculate Baseline Calories (validated heuristic)
             let calories = 0;
             if (gender === 'male') {
                 calories = ((-55.0969 + (0.6309 * heartRate) + (0.1988 * weight) + (0.2017 * age)) / 4.184) * duration;
             } else {
                 calories = ((-20.4022 + (0.4472 * heartRate) - (0.1263 * weight) + (0.074 * age)) / 4.184) * duration;
             }
-            if (calories < 0) calories = (duration * (heartRate / 15) * weight) / 30; // Fallback
+            if (calories < 0) calories = (duration * (heartRate / 15) * weight) / 30;
 
-            document.getElementById('cal-value').textContent = Math.round(calories);
+            const roundedCalories = Math.round(calories);
+
+            // 3. Show calorie result
+            hideSkeleton();
+            document.getElementById('cal-value').textContent = `${roundedCalories} kcal`;
             document.getElementById('result').classList.add('show');
 
-            // 2. Trigger Gemini Recovery Coach
-            const aiSection = document.getElementById('ai-analysis');
-            const aiContent = document.getElementById('ai-content');
-            aiSection.style.display = 'block';
-            aiContent.innerHTML = '<div class="loading-shimmer"></div><div class="loading-shimmer" style="width:80%"></div><div class="loading-shimmer" style="width:60%"></div><p style="color:var(--accent); font-size:0.85rem; margin-top:1rem;">Agent designing your custom recovery protocol...</p>';
+            // 4. Trigger Gemini Recovery Coach (if available)
+            const hasGemini = window.gemini && typeof window.gemini.generateContent === 'function';
 
-            try {
-                const systemInstruction = `Act as an elite sports nutritionist and fitness coach. Your client is a ${age}-year-old ${gender} weighing ${weight}kg. They just completed a ${duration}-minute workout with an average heart rate of ${heartRate} bpm, burning approximately ${Math.round(calories)} calories.
-                
-                Please generate a highly personalized, immediate post-workout recovery protocol. Include:
-                1. Hydration strategy (specific ounces/ml)
-                2. Optimal macronutrient split for their upcoming meal (Protein/Carb ratio)
-                3. One actionable tip for muscle recovery based on their exertion level.
-                
-                Format the response cleanly with HTML tags (<b>, <ul>, <li>, <br>) so it renders beautifully in a web UI. Keep it strict, encouraging, and under 150 words. Do not use markdown backticks around the HTML.`;
+            if (hasGemini) {
+                const aiSection = document.getElementById('ai-analysis');
+                const aiContent = document.getElementById('ai-content');
+                aiSection.style.display = 'block';
+                aiContent.innerHTML = `
+                    <div class="skeleton-line w90"></div>
+                    <div class="skeleton-line w80"></div>
+                    <div class="skeleton-line w60"></div>
+                    <div class="skeleton-line w90"></div>
+                    <p style="color:var(--accent); font-size:0.8rem; margin-top:0.8rem;">🤖 Agent designing your custom recovery protocol...</p>
+                `;
 
-                const prompt = "Please generate my recovery protocol based on the parameters provided.";
+                try {
+                    const systemInstruction = `Act as an elite sports nutritionist and fitness coach. Your client is a ${age}-year-old ${gender} weighing ${weight}kg (${height}cm tall). They just completed a ${duration}-minute workout with an average heart rate of ${heartRate} bpm, burning approximately ${roundedCalories} calories.
+                    
+Please generate a highly personalized, immediate post-workout recovery protocol. Include:
+1. Hydration strategy (specific ounces/ml)
+2. Optimal macronutrient split for their upcoming meal (Protein/Carb ratio)
+3. One actionable tip for muscle recovery based on their exertion level.
 
-                // Use the smart client 
-                let text = await window.gemini.generateContent(prompt, systemInstruction);
+Format the response cleanly with HTML tags (<b>, <ul>, <li>, <br>) so it renders beautifully in a web UI. Keep it strict, encouraging, and under 150 words. Do not use markdown backticks around the HTML.`;
 
-                // Clean up any potential markdown formatting the LLM might have improperly added
-                text = text.replace(/```html\n?/g, '').replace(/```\n?/g, '');
+                    const prompt = "Please generate my recovery protocol based on the parameters provided.";
 
-                aiContent.innerHTML = text;
+                    let text = await window.gemini.generateContent(prompt, systemInstruction);
+                    text = text.replace(/```html\n?/g, '').replace(/```\n?/g, '');
 
-            } catch (err) {
-                console.error(err);
-                aiContent.innerHTML = `<p style="color:#ff4d6a;">❌ Agent Error: ${err.message}</p>`;
-            } finally {
-                btn.disabled = false;
-                btn.innerHTML = '⚡ Predict & Plan Recovery';
+                    aiContent.innerHTML = text;
+                    showToast(`Prediction complete! ${roundedCalories} kcal burned`, 'success');
+
+                } catch (err) {
+                    console.error('Gemini error:', err);
+                    aiContent.innerHTML = `<p style="color:#ff4d6a;">❌ Agent Error: ${err.message}</p>`;
+                    showToast('AI recovery plan failed. Calorie prediction is still valid.', 'error');
+                }
+            } else {
+                // No Gemini — still show success toast for calorie prediction
+                document.getElementById('ai-analysis').style.display = 'none';
+                showToast(`Prediction complete! ${roundedCalories} kcal burned`, 'success');
             }
+
+            btn.disabled = false;
+            btn.innerHTML = '⚡ Predict & Plan Recovery';
         });
     </script>
+
+    <!-- Spinner keyframe for button loading state -->
+    <style>
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+    </style>
 </body>
 
 </html>
-

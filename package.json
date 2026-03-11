@@ -1,0 +1,15 @@
+{
+  "name": "calories-burnt-model",
+  "version": "1.0.0",
+  "description": "| Component | Technology |\r |-----------|-----------|\r | Language | Python 3.x |\r | ML Framework | XGBoost |\r | Preprocessing | Scikit-learn (StandardScaler) |\r | Serialized Models | `.pkl` (Pickle) |",
+  "main": "gemini-client.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@playwright/test": "^1.58.2"
+  }
+}
